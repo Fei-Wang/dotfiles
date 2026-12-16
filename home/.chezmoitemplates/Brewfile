@@ -2,34 +2,28 @@ brew "chezmoi"
 brew "fd"
 brew "fish"
 brew "gh"
+brew "git-lfs"
+brew "imagemagick"
 brew "lazygit"
 brew "neovim"
-brew "node"
+brew "pi-coding-agent"
 brew "ripgrep"
-brew "rtk"
 brew "starship"
-brew "tmux"
 brew "uv"
-cask "claude-code"
 
 {{ if eq .chezmoi.os "darwin" }}
-tap "yetone/magpie-releases", "https://github.com/yetone/magpie-releases", trusted: true
 brew "mas"
 cask "font-maple-mono-nf-cn"
-cask "iterm2"
-cask "itermai"
-cask "itermbrowserplugin"
-cask "itermcompanion"
-cask "yetone/magpie-releases/magpie-app"
+cask "gcloud-cli"
+cask "rex-app"
+cask "sfm"
 cask "wpsoffice-cn"
 mas "Immersive Translate", id: 6447957425
 mas "Infuse", id: 1136220934
 mas "Lark", id: 6449830127
-mas "Shadowrocket", id: 932747118
 mas "The Unarchiver", id: 425424353
 mas "uBlock Origin Lite", id: 6745342698
 mas "Userscripts", id: 1463298887
 mas "Vimlike", id: 1584519802
 mas "WeChat", id: 836500024
-mas "Xcode", id: 497799835
 {{ end }}

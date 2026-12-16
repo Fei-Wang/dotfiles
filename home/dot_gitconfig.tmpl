@@ -9,5 +9,10 @@
 {{- if eq .chezmoi.os "darwin" }}
   helper = osxkeychain
 {{- else if eq .chezmoi.os "linux" }}
-  helper = store
+  helper = cache
 {{- end }}
+[filter "lfs"]
+	process = git-lfs filter-process
+	required = true
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f

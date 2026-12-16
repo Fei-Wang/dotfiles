@@ -1,13 +1,10 @@
+# age identity backup
 key.txt.age
 
+# macOS metadata
+**/.DS_Store
 
+# macOS only
 {{ if ne .chezmoi.os "darwin" }}
-.chezmoiscripts/darwin/**
-.config/magpie/**
 .ssh/config
 {{ end }}
-
-{{if ne .chezmoi.os "linux" }}
-.chezmoiscripts/linux/**
-{{ end }}
-

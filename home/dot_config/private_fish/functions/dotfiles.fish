@@ -1,3 +1,3 @@
-function dotfiles --description "Bootstrap/update my dotfiles via remote script"
-    bash -c "$(curl -fsSL https://raw.githubusercontent.com/Fei-Wang/dotfiles/main/bootstrap.sh)"
+function dotfiles --wraps 'chezmoi update' --description "Update and apply my dotfiles"
+    chezmoi update $argv
 end
