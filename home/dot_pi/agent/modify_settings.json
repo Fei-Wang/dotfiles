@@ -1,12 +1,7 @@
 {{- /* chezmoi:modify-template */ -}}
 {{- $local := .chezmoi.stdin | default "{}" | mustFromJson -}}
 {{- $config := include ".chezmoitemplates/pi-settings.json" | mustFromJson -}}
-{{- $state := pick $local
-    "deviceId"
-    "lastChangelogVersion"
-    "extensionChangelogVersions"
--}}
-{{- $target := mustMergeOverwrite $config $state -}}
+{{- $target := mustMergeOverwrite (deepCopy $local) $config -}}
 {{- /* Preserve Pi's formatting and key order when the settings already match. */ -}}
 {{- if deepEqual $local $target -}}
   {{- .chezmoi.stdin -}}
