@@ -1,16 +1,12 @@
 {
   "editorPaddingX": 1,
-  "tuiMode": "fullscreen",
-  "defaultProvider": "company",
-  "defaultModel": "gpt-6.3-astra",
   "defaultThinkingLevel": "max",
+  "extensions": [
+    "./extensions/env.ts",
+    "./extensions/company.ts"
+  ],
   "packages": [
     "npm:pi-web-access",
     "npm:pi-rex-adapter"
-  ],
-  "enabledModels": [
-    "google-ai-ultra/gemini-4-neon",
-    "company/claude-opus-5-5",
-    "company/gpt-6.3-astra"
   ]
 }

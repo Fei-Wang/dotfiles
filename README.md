@@ -18,8 +18,7 @@ Run once on a new machine:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Fei-Wang/dotfiles/main/bootstrap.sh)"
 ```
 
-Open a new Fish shell after bootstrap. Pi and MCP credentials are not synced.
-In Pi, run `/login company` to sign in to the company provider.
+Open a new Fish shell after bootstrap.
 
 ## Update (later)
 
