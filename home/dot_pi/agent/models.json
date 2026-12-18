@@ -1,0 +1,13 @@
+{
+  "providers": {
+    "company": {
+      "modelOverrides": {
+        "claude-opus-5-5": {
+          "compat": {
+            "supportsMidConvoEffort": false
+          }
+        }
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir, ModelRuntime, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
-  calculateCost, createProvider, envApiKeyAuth, getIdentityHeaders, getModelType, hasApi,
+  calculateCost, createProvider, envApiKeyAuth, getIdentityHeaders, getModelType,
   type AssistantImages, type ImagesContext, type ImagesOptions, type ModelTypeMap,
   type ModelsStoreEntry, type ProviderImages, type Usage,
 } from "@earendil-works/pi-ai";
@@ -32,26 +32,6 @@ const catalog = Map.groupBy(
   m => (m.type === "image" ? m.id.replace(/^.*\//, "") : m.id).toLowerCase(),
 );
 
-// Copy capabilities, not vendor URLs, auth headers or request routing.
-function compatibility(model: ModelTypeMap["chat"]): ModelTypeMap["chat"]["compat"] {
-  if (hasApi(model, "anthropic-messages")) {
-    const c = model.compat;
-    return { forceAdaptiveThinking: c?.forceAdaptiveThinking, supportsTemperature: c?.supportsTemperature };
-  }
-  if (hasApi(model, "openai-completions")) {
-    const c = model.compat;
-    return {
-      supportsStore: false,
-      maxTokensField: c?.maxTokensField,
-      supportsReasoningEffort: c?.supportsReasoningEffort,
-      requiresReasoningContentOnAssistantMessages: c?.requiresReasoningContentOnAssistantMessages,
-      thinkingFormat: c?.thinkingFormat,
-      thinkingTokenBudgetField: c?.thinkingTokenBudgetField,
-    };
-  }
-  return undefined;
-}
-
 function mapCatalog(payload: unknown, origin: string): CompanyModel[] {
   if (!payload || typeof payload !== "object" || !("data" in payload) || !Array.isArray(payload.data)) {
     throw new Error("Company: invalid model catalog");
@@ -67,18 +47,15 @@ function mapCatalog(payload: unknown, origin: string): CompanyModel[] {
       const api = match.type === "image" ? imageProtocol : match.api;
       const route = protocols.get(api);
       if (!route || !row.endpoints.includes(route.endpoint)) continue;
-      const base = {
-        provider: id, id: row.id, name: match.name, api, baseUrl: origin + route.path,
-        input: match.input, inputLimits: match.inputLimits, cost: match.cost,
-      };
+      // Keep Pi's model metadata and override only the gateway route and limits.
+      const gateway = { provider: id, id: row.id, api, baseUrl: origin + route.path };
       if (match.type === "image") {
-        models.set(key, { ...base, type: "image", output: match.output });
+        models.set(key, { ...match, ...gateway });
       } else {
         const limit = row.contextWindowLimit;
         const contextWindow = Number.isSafeInteger(limit) && limit > 0 ? limit : match.contextWindow;
         models.set(key, {
-          ...base, type: "chat", contextWindow, maxTokens: Math.min(contextWindow, match.maxTokens),
-          reasoning: match.reasoning, thinkingLevelMap: match.thinkingLevelMap, compat: compatibility(match),
+          ...match, ...gateway, type: "chat", contextWindow, maxTokens: Math.min(contextWindow, match.maxTokens),
         });
       }
     }
