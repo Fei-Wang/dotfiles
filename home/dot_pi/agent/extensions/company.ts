@@ -1,10 +1,8 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { getAgentDir, ModelRuntime, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
   calculateCost, createProvider, envApiKeyAuth, getIdentityHeaders, getModelType,
   type AssistantImages, type ImagesContext, type ImagesOptions, type ModelTypeMap,
-  type ModelsStoreEntry, type ProviderImages, type Usage,
+  type ProviderImages, type Usage,
 } from "@earendil-works/pi-ai";
 import { anthropicMessagesApi, googleGenerativeAIApi, openAICompletionsApi, openAIResponsesApi } from "@earendil-works/pi-ai/compat";
 import { getAllBuiltinModels, getBuiltinProviders, type BuiltinProvider } from "@earendil-works/pi-ai/providers/all";
@@ -62,11 +60,6 @@ function mapCatalog(payload: unknown, origin: string): CompanyModel[] {
   }
   if (!models.size) throw new Error("Company: no compatible models; keeping previous catalog");
   return [...models.values()];
-}
-
-function validSnapshot(entry: ModelsStoreEntry | undefined, origin: string): boolean {
-  return Array.isArray(entry?.models) && entry.models.length > 0 && entry.models.every(m =>
-    m?.provider === id && protocols.has(m.api) && m.baseUrl === origin + protocols.get(m.api)?.path);
 }
 
 // GPT Image takes pixel dimensions (16px grid, up to 3840px per edge and 4K total).
@@ -203,49 +196,41 @@ function companyProvider(origin: string) {
       return mapCatalog(await response.json(), origin);
     },
   });
-  // Pi indexes persisted catalogs by provider ID, not gateway URL.
+  // Pi keys snapshots by provider ID, so never restore routes from a previous gateway.
   const refresh = provider.refreshModels!;
-  provider.refreshModels = ctx => refresh({ ...ctx, stored: validSnapshot(ctx.stored, origin) ? ctx.stored : undefined });
+  provider.refreshModels = ctx => {
+    const models = ctx.stored?.models;
+    const valid = models?.length && models.every(m => {
+      const route = protocols.get(m.api);
+      return m.provider === id && route && m.baseUrl === origin + route.path;
+    });
+    return refresh(valid ? ctx : { ...ctx, stored: undefined });
+  };
   return provider;
 }
 
-export default async function company(pi: ExtensionAPI) {
+export default function company(pi: ExtensionAPI) {
   const url = URL.parse(process.env.COMPANY_BASE_URL ?? "");
   if (!url || url.protocol !== "https:" || url.href !== url.origin + "/") {
     throw new Error("COMPANY_BASE_URL must be an HTTPS origin without a path or credentials");
   }
-  const provider = companyProvider(url.origin);
-  pi.registerProvider(provider);
+  pi.registerProvider(companyProvider(url.origin));
 
-  // If Pi couldn't resolve the company default, don't send a prompt to a
-  // different account until the user has explicitly selected a model.
+  // Check the actual startup selection: auth may have finished after Pi fell back.
   let needsSelection = false;
-  const warning = `Company default unavailable. ${authHint}, or select another model with /model.`;
+  const warning = "Company not selected. Choose a model with /model.";
   pi.on("session_start", (_, ctx) => {
-    const { defaultProvider, defaultModel } = pi.getSettings();
-    if (defaultProvider !== id || ctx.model?.provider === id) return;
-    const wanted = defaultModel && ctx.modelRegistry.find(id, defaultModel);
-    if (wanted && ctx.modelRegistry.hasConfiguredAuth(wanted)) return;
-    needsSelection = true;
-    ctx.ui.notify(warning, "warning");
+    needsSelection = pi.getSettings().defaultProvider === id && ctx.model?.provider !== id;
+    if (needsSelection) ctx.ui.notify(warning, "warning");
   });
   pi.on("model_select", () => { needsSelection = false; });
   pi.on("input", (_, ctx) => {
     if (!needsSelection || ctx.model?.provider === id) return;
-    ctx.ui.notify(warning, "error");
+    if (ctx.hasUI) ctx.ui.notify(warning, "error");
+    else {
+      process.exitCode = 1;
+      process.stderr.write("Company not selected. No prompt sent.\n");
+    }
     return { action: "handled" };
   });
-
-  // Initial model selection precedes Pi's background refresh. On a cold start only,
-  // ask Pi to authenticate and populate its own store before the factory returns.
-  if (process.env.PI_OFFLINE !== undefined) return;
-  try {
-    const saved = JSON.parse(readFileSync(join(getAgentDir(), "models-store.json"), "utf8"));
-    if (validSnapshot(saved[id], url.origin)) return;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-  }
-  const runtime = await ModelRuntime.create({ refreshOnCreate: false });
-  runtime.registerNativeProvider(provider);
-  await runtime.refresh({ providers: [id], allowNetwork: true, signal: AbortSignal.timeout(10000) });
 }
